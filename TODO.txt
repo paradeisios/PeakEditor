@@ -1,0 +1,2 @@
+1. Add options for additional plots, such as continuous HR, RR or RR Amplitude
+2. Based on BIDS event, show events
