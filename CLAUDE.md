@@ -19,6 +19,7 @@ columns, sample indices (not seconds) as the ground truth for peak positions.
 
 ## Scope / access rules
 - Work **only inside this folder** (`PeakEditor/`). Don't read or write files elsewhere.
+- Next step: **publish as a library** together with the user (packaging, name, licence).
 - Planned direction: **many time series** (multiple signals / channels / recordings in one
   session). Discuss the design before starting it. Single-signal speed work (windowed
   navigation, blitting) is done.
@@ -71,6 +72,7 @@ columns, sample indices (not seconds) as the ground truth for peak positions.
   `save_signals(path, overwrite=False)` writes `get_new_signals()` as csv/tsv (+ .gz) by
   extension, no index; refuses to overwrite by default. The old aliases
   `peaks_column`, `scatter` and the unused `update_plot()` were removed.
+  The sampling rate argument and attribute are `sampling_rate` (NeuroKit2 naming), not `sfreq`.
 - Requires an interactive backend (Qt). The figure is non-blocking in IPython, so outputs must
   be read *after* editing is done.
 

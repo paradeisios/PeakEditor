@@ -53,7 +53,7 @@ def check_outputs(ed, signals, signals_before, expected):
         assert mask.shape == (n,) and set(np.unique(mask)) <= {0, 1}
         assert np.array_equal(np.flatnonzero(mask), ref)
         times, amplitudes = ed.get_modified_peaks(col)
-        assert np.allclose(times, ref / ed.sfreq)
+        assert np.allclose(times, ref / ed.sampling_rate)
         assert np.array_equal(amplitudes, ed.signal[ref])
 
     out = ed.get_new_signals()
@@ -209,6 +209,8 @@ def test_invalid_arguments():
         dict(snap="peak"),
         dict(snap_window=-1),
         dict(window=0),
+        dict(sampling_rate=0),
+        dict(snap={"Q": "max"}),
     ]
     for kwargs in bad:
         args = dict(signals=signals, signal_column="S", peaks_column="P", sampling_rate=100)

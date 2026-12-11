@@ -185,13 +185,15 @@ class PeakEditor:
         self.peaks_columns = self._validate_columns(
             signals, signal_column, peaks_column
         )
+        if not sampling_rate > 0:
+            raise ValueError(f"`sampling_rate` must be > 0 Hz, got {sampling_rate!r}.")
         self.signals = signals
         self.signal_column = signal_column
         self.signal = signals[signal_column].values
-        self.sfreq = sampling_rate
+        self.sampling_rate = sampling_rate
         self.n_samples = len(signals)
-        self.duration = self.n_samples / self.sfreq
-        self.timepoints = np.arange(self.n_samples) / self.sfreq
+        self.duration = self.n_samples / self.sampling_rate
+        self.timepoints = np.arange(self.n_samples) / self.sampling_rate
         self.figsize = figsize
         self.debug = debug
 
@@ -265,6 +267,9 @@ class PeakEditor:
         """Expand a scalar / dict option to ``{column: value}``, resolving "auto"."""
         if not isinstance(value, dict):
             value = {col: value for col in self.peaks_columns}
+        unknown = set(value) - set(self.peaks_columns)
+        if unknown:
+            raise ValueError(f"`{name}` names unknown marker columns: {sorted(unknown)}.")
         resolved = {}
         for col in self.peaks_columns:
             v = value.get(col, "auto")
@@ -489,7 +494,7 @@ class PeakEditor:
         """Scale the window length by `factor` around its centre."""
         t0, t1 = self.ax.get_xlim()
         centre = (t0 + t1) / 2
-        half = max((t1 - t0) * factor / 2, 5 / self.sfreq)
+        half = max((t1 - t0) * factor / 2, 5 / self.sampling_rate)
         self._set_view(centre - half, centre + half)
 
     def _on_xlim_changed(self, ax):
@@ -624,7 +629,7 @@ class PeakEditor:
     # ------------------------------------------------------------------
     def _nearest_sample(self, time):
         """Index of the sample nearest to `time` (s)."""
-        return int(np.clip(np.rint(time * self.sfreq), 0, self.n_samples - 1))
+        return int(np.clip(np.rint(time * self.sampling_rate), 0, self.n_samples - 1))
 
     def _snap_sample(self, event, mode, max_window=None):
         """
@@ -656,7 +661,7 @@ class PeakEditor:
         lo = min(self._nearest_sample(x_lo), center)
         hi = max(self._nearest_sample(x_hi), center)
         if max_window is not None:
-            half = int(round(max_window * self.sfreq))
+            half = int(round(max_window * self.sampling_rate))
             lo, hi = max(lo, center - half), min(hi, center + half)
 
         sign = 1 if mode == "max" else -1
@@ -686,7 +691,7 @@ class PeakEditor:
             return
 
         idx = self.markers[col]
-        min_gap = 0 if window is None else int(round(window * self.sfreq))
+        min_gap = 0 if window is None else int(round(window * self.sampling_rate))
         near = idx[np.abs(idx - sample) <= min_gap]
         if near.size:
             print(
