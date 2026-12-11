@@ -3,3 +3,5 @@ __pycache__/
 .ipynb_checkpoints/
 *_edited.tsv.gz
 *_edited.csv*
+TODO.txt
+CLAUDE.md
