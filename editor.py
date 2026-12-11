@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Paradeisios Boulakis
 """
 Interactive peak editor for physiological signals processed with NeuroKit2.
 

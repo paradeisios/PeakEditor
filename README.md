@@ -142,6 +142,10 @@ python test_editor.py
 
 The tests run without a window. They simulate key presses on synthetic ECG and respiration, run hundreds of random edits, and check after each one that every output matches the markers placed.
 
+## License
+
+PeakEditor is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). You may use, modify and share it; if you distribute a modified version, or let others use it over a network, you must make its source code available under the same license.
+
 ## Contact
 
-Please let me know if you find it useful, find a bug or have a suggestion: paradeisios.boulakis@uliege.be
+Please let me know if you find it useful, find a bug or have a suggestion: boulakispar@gmail.com

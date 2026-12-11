@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """
 Tests for PeakEditor, run headless (Agg backend) with simulated key presses
 and clicks.
