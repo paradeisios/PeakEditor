@@ -33,6 +33,32 @@ editor = PeakEditor(signals=signals,
 new_peaks = editor.get_new_peaks()
 ``` 
 
+## Controls
+
+| Action | Input |
+|---|---|
+| Select marker type | number keys `1`, `2`, ... (order of `peaks_column`) |
+| Add marker of active type | Ctrl + left click, or hover and press `a` |
+| Remove marker of active type | Alt + left click, or hover and press `d` |
+| Move any marker | left click + drag (snaps to the signal) |
+
+The active type, the key for each type and these controls are shown in the figure title and legend.
+Keys only work when the figure has keyboard focus (click on it once). If a control does not respond (e.g. your window manager or touchpad swallows Alt/Ctrl + click), pass `debug=True` to print the raw events.
+
+## Several marker types (e.g. respiration peaks and troughs)
+
+```
+signals, info = nk.rsp_process(rsp)
+editor = PeakEditor(signals=signals,
+                    signal_column="RSP_Clean",
+                    peaks_column=["RSP_Peaks", "RSP_Troughs"],  # 1 = peaks, 2 = troughs
+                    sfreq=1000)
+
+masks = editor.get_new_peaks()            # {"RSP_Peaks": mask, "RSP_Troughs": mask}
+troughs = editor.get_peak_indices("RSP_Troughs")
+new_signals = editor.get_new_signals()    # updated columns + <column>_OLD originals
+```
+
 ![Example](gif/edit.gif)
 
 # Contact
