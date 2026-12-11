@@ -38,12 +38,11 @@ new_peaks = editor.get_new_peaks()
 | Action | Input |
 |---|---|
 | Select marker type | number keys `1`, `2`, ... (order of `peaks_column`) |
-| Add marker of active type | Ctrl + left click, or hover and press `a` |
-| Remove marker of active type | Alt + left click, or hover and press `d` |
-| Move any marker | left click + drag (snaps to the signal) |
+| Add marker of active type | hover and press `a` (snaps to the local max, or min for troughs, within 25 px of the cursor, capped per signal: ECG ±0.1 s, PPG ±0.15 s, RSP ±1 s; see `snap`, `snap_window`) |
+| Remove marker of active type | hover and press `d` (nearest marker) |
 
 The active type, the key for each type and these controls are shown in the figure title and legend.
-Keys only work when the figure has keyboard focus (click on it once). If a control does not respond (e.g. your window manager or touchpad swallows Alt/Ctrl + click), pass `debug=True` to print the raw events.
+Keys only work when the figure has keyboard focus (click on it once). They also work while the toolbar zoom/pan tool is on. If a control does not respond, pass `debug=True` to print the raw key events.
 
 ## Several marker types (e.g. respiration peaks and troughs)
 

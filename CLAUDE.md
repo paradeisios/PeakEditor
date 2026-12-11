@@ -10,7 +10,7 @@ Typical workflow of the researcher using it:
    `signals` DataFrame with a cleaned-signal column (e.g. `ECG_Clean`, `RSP_Clean`) and a
    binary peak column (e.g. `ECG_R_Peaks`, `RSP_Peaks`; 1 = peak, 0 = not).
 3. Peak detection is sometimes wrong, so the researcher opens PeakEditor to **move**
-   (drag and drop), **delete** or **add** peaks by hand.
+   **delete** or **add** peaks by hand (moving = delete + add).
 4. Get the corrected peaks back in the same NeuroKit2 format (binary column / indices) for
    further analysis (HRV, breathing rate, ...).
 
@@ -41,12 +41,15 @@ columns, sample indices (not seconds) as the ground truth for peak positions.
   x/y for plotting are derived (`timepoints[idx]`, `signal[idx]`), so markers always sit on
   the signal. `self.active` = currently selected type. One scatter per type (`self.scatters`).
 - Controls: keys `1..N` select active type (title + legend show it; inactive types dimmed);
-  Ctrl+left click adds active type at nearest sample; Alt+left click removes nearest marker
-  of the active type within `PICK_RADIUS_PX` pixels; keys `a` / `d` do the same at the cursor
-  (fallback when the WM/touchpad swallows modifier+click; user is on X11 + awesome WM, laptop
-  touchpad); `debug=True` prints raw events; plain left-drag moves a marker of any
-  type (snaps to samples, sorted/de-duplicated on release). Clicks ignored while toolbar
-  pan/zoom is on.
+  key `a` adds the active type, snapped to the most extreme local max (or min) within
+  `SNAP_RADIUS_PX` px of the cursor (zoom-dependent), capped at `snap_window` seconds
+  (`"auto"`: per signal type from `SNAP_WINDOWS_S` by column name — ECG R 0.1, Q/S 0.04,
+  P/T 0.08, PPG 0.15, RSP 1.0, unknown = no cap). `snap="auto"`: None for onsets/offsets,
+  "min" for troughs and ECG Q/S, else "max"; both accept a per-column dict; key `d` removes the
+  nearest marker of the active type within `PICK_RADIUS_PX` pixels. Keyboard only, by design:
+  mouse click/drag and Ctrl/Alt+click were removed (the user prefers keys; clicks clashed with
+  the toolbar zoom mode, which was the cause of "nothing works"). Keys work in any toolbar
+  mode. `debug=True` prints raw key events.
 - Outputs take an optional `column`; with `column=None` they return a plain value for a
   single column, or a dict `{column: ...}` for several: `get_new_peaks()` (int mask),
   `get_peak_indices()`, `get_modified_peaks()` (x, y). `get_new_signals()` updates every
@@ -55,11 +58,8 @@ columns, sample indices (not seconds) as the ground truth for peak positions.
   be read *after* editing is done.
 
 ## Known issues / limitations
-- No snapping to a local max/min when adding or dragging (nearest sample only).
-- Alt/Ctrl+click did not reach the app on the user's laptop (awesome WM + touchpad); cause
-  not yet confirmed. Modifiers must be read from `event.modifiers`, not `event.key`.
 - Performance: the full-length signal is drawn in a single axis with no downsampling or
-  windowing, and `draw_idle()` redraws everything on every mouse-motion event (no blitting).
+  windowing, and `draw_idle()` redraws the whole figure after every edit (no blitting).
   This is slow for long, high-`sfreq` recordings — the main target of the planned restructure.
 - Only one signal per editor instance.
 

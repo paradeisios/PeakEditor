@@ -20,8 +20,36 @@ class PeakEditor:
         "tab:cyan",
     ]
 
-    # Pixel radius for picking (drag) and removing (Alt+click / 'd') a marker.
+    # Pixel radius for removing a marker with 'd'.
     PICK_RADIUS_PX = 10
+
+    # Half-width (pixels) of the window around the cursor searched for a peak
+    # when adding with 'a'. In pixels so it follows the zoom level: what you
+    # see around the cursor is what is searched.
+    SNAP_RADIUS_PX = 25
+
+    # Maximum half-width (seconds) of that search window, by column name
+    # (case-insensitive substring, first match wins). Caps the zoom-based
+    # window so that, zoomed out, it cannot reach a neighbouring beat/breath.
+    # Each value stays below half of the shortest physiological interval
+    # between two events of the same type:
+    SNAP_WINDOWS_S = [
+        # ECG Q / S: deflections within ~40 ms of the R peak (QRS ~80-120 ms).
+        ("ecg_q_", 0.04),
+        ("ecg_s_", 0.04),
+        # ECG P / T: waves ~80-160 ms wide; T peak ~200-400 ms after R.
+        ("ecg_p_", 0.08),
+        ("ecg_t_", 0.08),
+        # ECG R: RR >= 0.3 s even at 200 bpm; +-100 ms covers the QRS and
+        # misses the T wave and the neighbouring beats.
+        ("ecg", 0.10),
+        # PPG systolic peak: the diastolic peak / dicrotic notch follows
+        # ~250-400 ms later; beats >= 0.3 s apart.
+        ("ppg", 0.15),
+        # Respiration: 6-30 breaths/min -> cycles of 2-10 s, so neighbouring
+        # peaks (or troughs) are >= 2 s apart.
+        ("rsp", 1.0),
+    ]
 
     def __init__(
         self,
@@ -30,6 +58,8 @@ class PeakEditor:
         peaks_column,
         sfreq,
         figsize=(14, 8),
+        snap="auto",
+        snap_window="auto",
         debug=False,
     ):
         """
@@ -58,24 +88,39 @@ class PeakEditor:
         figsize : tuple, default=(14, 8)
             Figure size for the matplotlib plot.
 
+        snap : {"auto", "max", "min", None} or dict, default="auto"
+            Where a marker added with ``a`` lands, within ``SNAP_RADIUS_PX``
+            pixels of the cursor: ``"max"`` the highest local maximum,
+            ``"min"`` the lowest local minimum, ``None`` the nearest sample.
+            ``"auto"``, by column name (case-insensitive): ``None`` for
+            onsets/offsets, ``"min"`` for troughs and ECG Q / S peaks,
+            ``"max"`` otherwise. A dict ``{column: mode}`` sets it per column
+            (missing columns: "auto").
+
+        snap_window : {"auto", None} or float or dict, default="auto"
+            Maximum half-width (seconds) of the snap search window. The window
+            is ``SNAP_RADIUS_PX`` pixels (so it follows the zoom), but never
+            wider than this. ``"auto"`` picks a physiological value from the
+            column name (see ``SNAP_WINDOWS_S``: ECG R +-0.1 s, PPG +-0.15 s,
+            RSP +-1 s, ...); unknown signals get no cap. ``None``: no cap.
+            A dict ``{column: value}`` sets it per column.
+
         debug : bool, default=False
-            Print every raw mouse/key event (button, key, modifiers, position).
-            Useful when a control does not respond, e.g. because the window
-            manager or touchpad driver swallows a modifier + click.
+            Print every raw key event (key, position, toolbar mode). Useful when
+            a control does not respond.
 
         Notes
         -----
         Controls (shown in the figure title and legend):
 
         - ``1`` .. ``9``: select the active marker type.
-        - Ctrl + left click, or ``a`` with the cursor over the plot: add a
-          marker of the active type at the nearest sample.
-        - Alt + left click, or ``d`` with the cursor over the plot: remove the
-          nearest marker of the active type.
-        - Left click + hold on any marker: drag it (snaps to the signal).
+        - ``a`` with the cursor over the plot: add a marker of the active type
+          at the nearest sample.
+        - ``d`` with the cursor over the plot: remove the nearest marker of the
+          active type.
 
         Key presses only reach the figure when it has keyboard focus (click on
-        it once). Clicks are ignored while the toolbar pan/zoom tool is enabled.
+        it once). All keys work while the toolbar pan/zoom tool is on.
         """
 
         if not isinstance(signals, pd.DataFrame):
@@ -127,12 +172,36 @@ class PeakEditor:
 
         self.active = peaks_columns[0]
 
-        self.dragging = False
-        self.drag_column = None
-        self.selected_indx = None
-
         self.figsize = figsize
         self.debug = debug
+
+        if not isinstance(snap, dict):
+            snap = {col: snap for col in peaks_columns}
+        self.snap = {}
+        for col in peaks_columns:
+            mode = snap.get(col, "auto")
+            if mode == "auto":
+                mode = self._auto_snap_mode(col)
+            if mode not in ("max", "min", None):
+                raise ValueError(
+                    f"`snap` for '{col}' must be 'auto', 'max', 'min' or None, "
+                    f"got {mode!r}."
+                )
+            self.snap[col] = mode
+
+        if not isinstance(snap_window, dict):
+            snap_window = {col: snap_window for col in peaks_columns}
+        self.snap_window = {}
+        for col in peaks_columns:
+            win = snap_window.get(col, "auto")
+            if win == "auto":
+                win = self._auto_snap_window(col)
+            if win is not None and not win > 0:
+                raise ValueError(
+                    f"`snap_window` for '{col}' must be 'auto', None or > 0 s, "
+                    f"got {win!r}."
+                )
+            self.snap_window[col] = win
 
         # Create a figure to store everything and control axis
         self.fig, self.ax = plt.subplots(figsize=self.figsize)
@@ -159,64 +228,85 @@ class PeakEditor:
                 color=self.COLORS[i],
                 s=50,
                 zorder=3,
-                picker=True,
-                pickradius=self.PICK_RADIUS_PX,
             )
         # Backwards compatibility: `scatter` is the first marker type.
         self.scatter = self.scatters[peaks_columns[0]]
 
         self._update_active_display()
 
-        self.fig.canvas.mpl_connect("pick_event", self.on_pick)
-        self.fig.canvas.mpl_connect("button_press_event", self.on_click)
-        self.fig.canvas.mpl_connect("button_release_event", self.on_release)
-        self.fig.canvas.mpl_connect("motion_notify_event", self.on_motion)
         self.fig.canvas.mpl_connect("key_press_event", self.on_key)
 
         if self.debug:
-            for name in ("button_press_event", "button_release_event",
-                         "key_press_event"):
-                self.fig.canvas.mpl_connect(name, self._debug_event)
+            self.fig.canvas.mpl_connect("key_press_event", self._debug_event)
 
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
-    @staticmethod
-    def _modifiers(event):
-        """Return the set of modifier keys held during a mouse event.
-
-        Uses ``event.modifiers`` (matplotlib >= 3.8), which is read from the GUI
-        event itself. ``event.key`` is only a fallback: it is filled only if the
-        canvas had keyboard focus when the modifier was pressed.
-        """
-        keys = set(getattr(event, "modifiers", None) or ())
-        keys |= set((event.key or "").lower().split("+"))
-        mods = set()
-        if keys & {"control", "ctrl"}:
-            mods.add("ctrl")
-        if "alt" in keys:
-            mods.add("alt")
-        if "shift" in keys:
-            mods.add("shift")
-        return mods
-
     def _debug_event(self, event):
         """Print a raw event (enabled with ``debug=True``)."""
         print(
-            f"[debug] {event.name}: button={getattr(event, 'button', None)} "
-            f"key={event.key!r} modifiers={set(getattr(event, 'modifiers', ()) or ())} "
+            f"[debug] {event.name}: key={event.key!r} "
             f"inaxes={event.inaxes is self.ax} xdata={event.xdata} "
             f"toolbar_mode={getattr(getattr(self.fig.canvas, 'toolbar', None), 'mode', None)!r}"
         )
 
-    def _toolbar_busy(self):
-        """True if the pan/zoom tool of the toolbar is active."""
-        toolbar = getattr(self.fig.canvas, "toolbar", None)
-        return bool(getattr(toolbar, "mode", ""))
-
     def _nearest_sample(self, xdata):
         """Nearest sample index to a time value (seconds)."""
         return int(np.clip(np.rint(xdata * self.sfreq), 0, self.n_samples - 1))
+
+    @staticmethod
+    def _auto_snap_mode(col):
+        """Default snap mode from a NeuroKit2 column name."""
+        name = col.lower()
+        if "onset" in name or "offset" in name:
+            return None
+        if "trough" in name or "ecg_q_" in name or "ecg_s_" in name:
+            return "min"
+        return "max"
+
+    @classmethod
+    def _auto_snap_window(cls, col):
+        """Default maximum snap half-width (s) from a column name, or None."""
+        name = col.lower()
+        for key, win in cls.SNAP_WINDOWS_S:
+            if key in name:
+                return win
+        return None
+
+    def _snap_sample(self, event, mode, max_window=None):
+        """
+        Sample index of the peak to add near the cursor.
+
+        Searches ``SNAP_RADIUS_PX`` pixels left and right of the cursor,
+        capped at ``max_window`` seconds (if not None), for
+        local extrema (``mode="max"``: local maxima, ``"min"``: local minima)
+        and returns the most extreme one. If the window holds no local
+        extremum (e.g. a monotonic slope), returns the most extreme sample in
+        the window. ``mode=None`` returns the nearest sample.
+        """
+        center = self._nearest_sample(event.xdata)
+        if mode is None:
+            return center
+
+        to_data = self.ax.transData.inverted()
+        x_lo = to_data.transform((event.x - self.SNAP_RADIUS_PX, event.y))[0]
+        x_hi = to_data.transform((event.x + self.SNAP_RADIUS_PX, event.y))[0]
+        lo = min(self._nearest_sample(x_lo), center)
+        hi = max(self._nearest_sample(x_hi), center)
+        if max_window is not None:
+            half = int(round(max_window * self.sfreq))
+            lo = max(lo, center - half)
+            hi = min(hi, center + half)
+
+        sign = 1 if mode == "max" else -1
+        seg = sign * self.signal[lo:hi + 1]
+        if seg.size >= 3:
+            # Local extrema strictly inside the window (plateaus: first sample).
+            inner = (seg[1:-1] > seg[:-2]) & (seg[1:-1] >= seg[2:])
+            cand = np.flatnonzero(inner) + 1
+            if cand.size:
+                return lo + int(cand[np.argmax(seg[cand])])
+        return lo + int(np.argmax(seg))
 
     def _update_active_display(self):
         """Refresh title, legend and marker emphasis for the active type."""
@@ -231,8 +321,7 @@ class PeakEditor:
         active_num = self.peaks_columns.index(self.active) + 1
         self.ax.set_title(
             f"Active: [{active_num}] {self.active}    |    "
-            f"keys {keys}: select type  ·  Ctrl+click or 'a': add  ·  "
-            f"Alt+click or 'd': remove  ·  drag: move",
+            f"keys {keys}: select type  ·  'a': add  ·  'd': remove  (cursor over plot)",
             fontsize=10,
         )
         self.ax.legend(loc="upper right")
@@ -260,11 +349,7 @@ class PeakEditor:
             The key press event object.
         """
         if event.key in ("a", "d"):
-            if (
-                event.inaxes != self.ax
-                or event.xdata is None
-                or self._toolbar_busy()
-            ):
+            if event.inaxes != self.ax or event.xdata is None:
                 return
             if event.key == "a":
                 self.add_point(event)
@@ -279,129 +364,25 @@ class PeakEditor:
                 self._update_active_display()
                 print(f"Active marker type: [{num}] {self.active}")
 
-    def on_click(self, event):
-        """
-        Handle mouse click events.
-
-        Parameters
-        ----------
-        event : matplotlib.backend_bases.MouseEvent
-            The mouse click event object.
-
-        Notes
-        -----
-        - Ctrl + left click adds a marker of the active type.
-        - Alt + left click removes the nearest marker of the active type.
-        """
-        if (
-            event.button != 1
-            or event.inaxes != self.ax
-            or event.xdata is None
-            or self._toolbar_busy()
-        ):
-            return
-
-        mods = self._modifiers(event)
-        if "ctrl" in mods:
-            self.add_point(event)
-        elif "alt" in mods:
-            self.delete_point(event)
-
-    def on_pick(self, event):
-        """
-        Handle pick events when a marker is selected.
-
-        Parameters
-        ----------
-        event : matplotlib.backend_bases.PickEvent
-            The pick event triggered by clicking on a scatter point.
-
-        Notes
-        -----
-        - Plain left click (no modifier) on a marker of any type starts dragging it.
-        """
-        mouse = event.mouseevent
-        if (
-            mouse.button != 1
-            or self.dragging
-            or self._modifiers(mouse)
-            or self._toolbar_busy()
-        ):
-            return
-
-        for col, sc in self.scatters.items():
-            if event.artist is sc:
-                self.dragging = True
-                self.drag_column = col
-                self.selected_indx = event.ind[0]
-                break
-
-    def on_motion(self, event):
-        """
-        Handle mouse movement while dragging a marker.
-
-        Parameters
-        ----------
-        event : matplotlib.backend_bases.MouseEvent
-            The mouse motion event object.
-
-        Notes
-        -----
-        - The dragged marker follows the mouse along the time axis and snaps to
-          the nearest sample on the signal.
-        """
-        if not self.dragging or event.inaxes != self.ax or event.xdata is None:
-            return
-
-        self.markers[self.drag_column][self.selected_indx] = self._nearest_sample(
-            event.xdata
-        )
-        self._redraw_markers(self.drag_column)
-
-    def on_release(self, event):
-        """
-        Handle mouse button release events to finish dragging a marker.
-
-        Parameters
-        ----------
-        event : matplotlib.backend_bases.MouseEvent
-            The mouse release event object.
-
-        Notes
-        -----
-        - Sorts the markers of the dragged type and merges duplicates (if a marker
-          was dropped on another one of the same type).
-        """
-        if event.button != 1 or not self.dragging:
-            return
-
-        col = self.drag_column
-        new_indx = self.markers[col][self.selected_indx]
-        self.markers[col] = np.unique(self.markers[col])
-
-        self.dragging = False
-        self.drag_column = None
-        self.selected_indx = None
-        self._redraw_markers(col)
-        print(
-            f"Moved {col} marker to sample {new_indx} "
-            f"({self.timepoints[new_indx]:.3f} s)"
-        )
-
     # ------------------------------------------------------------------
     # Editing
     # ------------------------------------------------------------------
     def add_point(self, event):
         """
-        Add a marker of the active type at the nearest sample to the click.
+        Add a marker of the active type at the peak nearest the cursor.
+
+        The marker snaps to a local maximum/minimum near the cursor depending
+        on ``self.snap`` (see the ``snap`` parameter).
 
         Parameters
         ----------
         event : matplotlib.backend_bases.MouseEvent
-            The mouse click (or key press) event indicating where to add the marker.
+            The key press event indicating where to add the marker.
         """
         col = self.active
-        new_indx = self._nearest_sample(event.xdata)
+        new_indx = self._snap_sample(
+            event, self.snap[col], self.snap_window[col]
+        )
         if new_indx in self.markers[col]:
             print(f"{col} already has a marker at sample {new_indx}")
             return
@@ -415,14 +396,14 @@ class PeakEditor:
 
     def delete_point(self, event, dist_thresh=None):
         """
-        Remove the marker of the active type closest to the click, if close enough.
+        Remove the marker of the active type closest to the cursor, if close enough.
 
         Parameters
         ----------
         event : matplotlib.backend_bases.MouseEvent
-            The mouse click (or key press) event indicating where to attempt deletion.
+            The key press event indicating where to attempt deletion.
         dist_thresh : float, optional
-            Maximum on-screen distance in pixels between click and marker.
+            Maximum on-screen distance in pixels between cursor and marker.
             Defaults to `PICK_RADIUS_PX`. Measured in pixels so it does not
             depend on signal scale or zoom level.
         """
@@ -450,7 +431,7 @@ class PeakEditor:
                 f"({self.timepoints[bad_indx]:.3f} s)"
             )
         else:
-            print(f"Click closer to a {col} marker")
+            print(f"Move the cursor closer to a {col} marker")
 
     def update_plot(self):
         """Refresh all scatter plots with the current marker positions."""
