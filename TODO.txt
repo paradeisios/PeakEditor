@@ -1,2 +1,5 @@
-1. Add options for additional plots, such as continuous HR, RR or RR Amplitude
-2. Based on BIDS event, show events
+1. More plots: continuous HR, RR intervals, RR amplitude (the rate heatmap covers part of this).
+2. Show BIDS events on the timeline.
+3. Several signals in one editor (e.g. ECG + respiration on a shared time axis).
+4. Faster zoomed-out views of long recordings (min/max decimation of the signal line).
+5. Update gif/edit.gif: it still shows the old mouse controls.
