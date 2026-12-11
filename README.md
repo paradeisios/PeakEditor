@@ -4,7 +4,7 @@ Interactive correction of peaks detected by [NeuroKit2](https://neuropsychology.
 
 Even the best peak detection algorithms make mistakes: a missed R peak, a T wave taken for an R peak, a breath detected twice. PeakEditor shows the cleaned signal with its detected peaks and lets you add and remove them from the keyboard, then gives the corrected peaks back in NeuroKit2 format, ready for HRV, breathing rate or any other analysis.
 
-![Example](gif/edit.gif)
+![Example](.gif/edit.gif)
 
 ## Requirements
 
