@@ -53,26 +53,7 @@ Click on the figure once so that it receives key presses. All keys work while th
 
 The figure title shows the active type and the controls. To move a peak, remove it with `d` and add it again with `a`. The other matplotlib shortcuts (`o` zoom, `p` pan, `h` home, `s` save, ...) still work.
 
-## Adding peaks: snapping
 
-`a` does not place the marker exactly under the cursor: it searches a short stretch of signal around the cursor and places the marker on its highest point (lowest point for troughs). The stretch is 25 pixels on each side of the cursor, so it follows the zoom, but never wider than a physiological limit chosen from the column name:
-
-| Column | Limit (each side) | Snaps to | Why |
-|---|---|---|---|
-| ECG R peaks | 0.10 s | maximum | beats are at least 0.3 s apart; the T wave comes 0.2-0.4 s after R |
-| ECG Q / S peaks | 0.04 s | minimum | within ~40 ms of the R peak |
-| ECG P / T peaks | 0.08 s | maximum | waves are ~80-160 ms wide |
-| PPG peaks | 0.15 s | maximum | the diastolic peak follows 0.25-0.4 s later |
-| RSP peaks / troughs | 1.0 s | maximum / minimum | breaths are at least 2 s apart |
-| other columns | none | maximum | |
-| onsets / offsets | | nearest sample | not peaks |
-
-Nothing is added, and a message is printed, when:
-
-- the highest point is at the edge of the stretch: the cursor is on a slope and the peak is further away. Move the cursor closer to the peak;
-- a marker of the same type already lies within the limit: two peaks cannot be that close.
-
-Change this with `snap` and `snap_window` (see below).
 
 ## Rate heatmap
 
@@ -83,56 +64,6 @@ Below the signal, a heatmap covers the whole recording. It shows the instantaneo
 
 Look for strong colours, click on them to jump there, and correct the peaks. The heatmap updates after every edit. Its colour scale stays fixed while you edit, so colours stay comparable, and is reset when you switch the active type. The black box shows the visible window.
 
-## Long recordings
-
-PeakEditor opens on a window of the recording (10 s, or 60 s for respiration) rather than the whole of it, and you page through it with the arrow keys. Adding or removing a peak redraws only the markers and the heatmap, so it takes milliseconds even for a recording of several hours. Zooming far out with the toolbar on a long recording is slower, because every sample in view is drawn.
-
-## Several marker types
-
-Pass a list of columns to edit several marker types together, e.g. respiration peaks and troughs. Press `1`, `2`, ... to choose which one `a` and `d` act on; the other types are dimmed.
-
-```python
-signals, info = nk.rsp_process(rsp, sampling_rate=1000)
-editor = PeakEditor(signals, "RSP_Clean", ["RSP_Peaks", "RSP_Troughs"], sampling_rate=1000)
-editor.show()
-
-masks = editor.get_new_peaks()                     # {"RSP_Peaks": mask, "RSP_Troughs": mask}
-troughs = editor.get_peak_indices("RSP_Troughs")   # one column
-new_signals = editor.get_new_signals()
-```
-
-Marker columns may be empty (all zeros), to annotate a signal from scratch.
-
-## Parameters
-
-`PeakEditor(signals, signal_column, peaks_column, sampling_rate, ...)`
-
-| Parameter | Default | Description |
-|---|---|---|
-| `signals` | | DataFrame with one row per sample, e.g. from `nk.ecg_process` |
-| `signal_column` | | column to display, e.g. `"ECG_Clean"` |
-| `peaks_column` | | binary marker column, or a list of up to 9 |
-| `sampling_rate` | | sampling frequency (Hz) |
-| `figsize` | `(14, 8)` | figure size (inches) |
-| `snap` | `"auto"` | `"max"`, `"min"`, `None` (nearest sample), or a dict per column |
-| `snap_window` | `"auto"` | limit of the snap search in seconds, `None` (no limit), or a dict per column |
-| `window` | `"auto"` | initial window length (s) |
-| `overview` | `True` | show the rate heatmap |
-| `debug` | `False` | print every key event, to diagnose a key that does not respond |
-
-## Outputs
-
-With a single marker column, the methods return the value for that column. With several, they return a dict `{column: value}`, or the value for one column if you pass `column=...`.
-
-| Method | Returns |
-|---|---|
-| `get_new_signals()` | copy of `signals` with the corrected marker columns, plus `<column>_OLD` with the original ones |
-| `get_new_peaks(column=None)` | binary mask (0 / 1 per sample), NeuroKit2 format |
-| `get_peak_indices(column=None)` | sorted sample indices |
-| `get_modified_peaks(column=None)` | `(times in s, signal amplitudes)` |
-| `save_signals(path, overwrite=False)` | writes `get_new_signals()` (original and edited markers) to `.csv` / `.tsv`, optionally `.gz`; returns the path |
-
-The input DataFrame is never modified.
 
 ## License
 
