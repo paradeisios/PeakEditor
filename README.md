@@ -134,14 +134,6 @@ With a single marker column, the methods return the value for that column. With 
 
 The input DataFrame is never modified.
 
-## Tests
-
-```
-python .tests/test_editor.py
-```
-
-The tests run without a window. They simulate key presses on synthetic ECG and respiration, run hundreds of random edits, and check after each one that every output matches the markers placed.
-
 ## License
 
 PeakEditor is free software, licensed under the [GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later). You may use, modify and share it; if you distribute a modified version, or let others use it over a network, you must make its source code available under the same license.
