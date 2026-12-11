@@ -35,7 +35,7 @@ columns, sample indices (not seconds) as the ground truth for peak positions.
 - `.gitignore` ignores `__pycache__/`. No packaging or dependency file yet.
 
 ## How `PeakEditor` currently works (`editor.py`)
-- `PeakEditor(signals, signal_column, peaks_column, sfreq, figsize, snap, snap_window, window,
+- `PeakEditor(signals, signal_column, peaks_column, sampling_rate, figsize, snap, snap_window, window,
   overview, debug)`; `peaks_column`
   is a str or a list of up to 9 binary columns (e.g. `["RSP_Peaks", "RSP_Troughs"]`). Each
   column is a marker type mapped to number key 1..N in list order, with its own colour/legend

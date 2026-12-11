@@ -22,7 +22,7 @@ from editor import PeakEditor
 ecg = nk.ecg_simulate(duration=300, sampling_rate=1000)
 signals, info = nk.ecg_process(ecg, sampling_rate=1000)
 
-editor = PeakEditor(signals, "ECG_Clean", "ECG_R_Peaks", sfreq=1000)
+editor = PeakEditor(signals, "ECG_Clean", "ECG_R_Peaks", sampling_rate=1000)
 editor.show()
 ```
 
@@ -93,7 +93,7 @@ Pass a list of columns to edit several marker types together, e.g. respiration p
 
 ```python
 signals, info = nk.rsp_process(rsp, sampling_rate=1000)
-editor = PeakEditor(signals, "RSP_Clean", ["RSP_Peaks", "RSP_Troughs"], sfreq=1000)
+editor = PeakEditor(signals, "RSP_Clean", ["RSP_Peaks", "RSP_Troughs"], sampling_rate=1000)
 editor.show()
 
 masks = editor.get_new_peaks()                     # {"RSP_Peaks": mask, "RSP_Troughs": mask}
@@ -105,14 +105,14 @@ Marker columns may be empty (all zeros), to annotate a signal from scratch.
 
 ## Parameters
 
-`PeakEditor(signals, signal_column, peaks_column, sfreq, ...)`
+`PeakEditor(signals, signal_column, peaks_column, sampling_rate, ...)`
 
 | Parameter | Default | Description |
 |---|---|---|
 | `signals` | | DataFrame with one row per sample, e.g. from `nk.ecg_process` |
 | `signal_column` | | column to display, e.g. `"ECG_Clean"` |
 | `peaks_column` | | binary marker column, or a list of up to 9 |
-| `sfreq` | | sampling frequency (Hz) |
+| `sampling_rate` | | sampling frequency (Hz) |
 | `figsize` | `(14, 8)` | figure size (inches) |
 | `snap` | `"auto"` | `"max"`, `"min"`, `None` (nearest sample), or a dict per column |
 | `snap_window` | `"auto"` | limit of the snap search in seconds, `None` (no limit), or a dict per column |

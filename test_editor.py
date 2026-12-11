@@ -75,7 +75,7 @@ def random_session(signals, signal_column, columns, sfreq, n_ops=300, seed=0):
     """
     rng = np.random.default_rng(seed)
     before = signals.copy(deep=True)
-    ed = PeakEditor(signals, signal_column, columns, sfreq=sfreq)
+    ed = PeakEditor(signals, signal_column, columns, sampling_rate=sfreq)
     n = len(signals)
     expected = {c: set(np.flatnonzero(signals[c].values)) for c in columns}
     check_outputs(ed, signals, before, expected)
@@ -152,7 +152,7 @@ def test_edge_cases():
     """Empty column, first / last sample, duplicate add, delete with no markers."""
     signals = pd.DataFrame({"S": np.sin(np.linspace(0, 20 * np.pi, 2000)), "P": 0})
     before = signals.copy(deep=True)
-    ed = PeakEditor(signals, "S", "P", sfreq=100, snap=None)
+    ed = PeakEditor(signals, "S", "P", sampling_rate=100, snap=None)
     ed.ax.set_xlim(0, 20)
     press(ed, "d", 500)
     check_outputs(ed, signals, before, {"P": set()})
@@ -172,7 +172,7 @@ def test_save_signals():
 
     signals = pd.DataFrame({"S": np.sin(np.linspace(0, 20 * np.pi, 2000)), "P": 0})
     signals.loc[[25, 225, 425], "P"] = 1
-    ed = PeakEditor(signals, "S", "P", sfreq=100)
+    ed = PeakEditor(signals, "S", "P", sampling_rate=100)
     press(ed, "d", 225)
     expected = ed.get_new_signals()
     assert expected["P"].sum() == 2 and expected["P_OLD"].sum() == 3
@@ -211,7 +211,7 @@ def test_invalid_arguments():
         dict(window=0),
     ]
     for kwargs in bad:
-        args = dict(signals=signals, signal_column="S", peaks_column="P", sfreq=100)
+        args = dict(signals=signals, signal_column="S", peaks_column="P", sampling_rate=100)
         args.update(kwargs)
         try:
             PeakEditor(**args)
@@ -227,7 +227,7 @@ def test_navigation_and_overview():
     t = np.arange(n) / sfreq
     signals = pd.DataFrame({"ECG_Clean": np.sin(2 * np.pi * t), "ECG_R_Peaks": 0})
     signals.loc[np.arange(25, n, 100), "ECG_R_Peaks"] = 1
-    ed = PeakEditor(signals, "ECG_Clean", "ECG_R_Peaks", sfreq=sfreq)
+    ed = PeakEditor(signals, "ECG_Clean", "ECG_R_Peaks", sampling_rate=sfreq)
 
     def xlim():
         return tuple(np.round(ed.ax.get_xlim(), 6))
@@ -269,7 +269,7 @@ def test_navigation_and_overview():
     assert all(sc.get_animated() for sc in ed.scatters.values())
 
     rsp = pd.DataFrame({"RSP_Clean": np.sin(t), "RSP_Peaks": 0})
-    rsp_editor = PeakEditor(rsp, "RSP_Clean", "RSP_Peaks", sfreq=sfreq)
+    rsp_editor = PeakEditor(rsp, "RSP_Clean", "RSP_Peaks", sampling_rate=sfreq)
     assert rsp_editor.ax.get_xlim() == (0, 60), "RSP opens on a 60 s window"
     plt.close("all")
 

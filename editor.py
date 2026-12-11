@@ -36,7 +36,7 @@ class PeakEditor:
         ``"ECG_R_Peaks"`` or ``["RSP_Peaks", "RSP_Troughs"]``. Each column is a
         marker type, selected with the number keys 1, 2, ... in list order
         (at most 9). Columns may be empty, to annotate from scratch.
-    sfreq : float
+    sampling_rate : float
         Sampling frequency (Hz).
     figsize : tuple, default=(14, 8)
         Figure size (inches).
@@ -109,7 +109,7 @@ class PeakEditor:
     Examples
     --------
     >>> signals, info = nk.ecg_process(ecg, sampling_rate=1000)
-    >>> editor = PeakEditor(signals, "ECG_Clean", "ECG_R_Peaks", sfreq=1000)
+    >>> editor = PeakEditor(signals, "ECG_Clean", "ECG_R_Peaks", sampling_rate=1000)
     >>> editor.show()
     >>> # ... edit, then:
     >>> new_signals = editor.get_new_signals()
@@ -174,7 +174,7 @@ class PeakEditor:
         signals,
         signal_column,
         peaks_column,
-        sfreq,
+        sampling_rate,
         figsize=(14, 8),
         snap="auto",
         snap_window="auto",
@@ -188,10 +188,10 @@ class PeakEditor:
         self.signals = signals
         self.signal_column = signal_column
         self.signal = signals[signal_column].values
-        self.sfreq = sfreq
+        self.sfreq = sampling_rate
         self.n_samples = len(signals)
-        self.duration = self.n_samples / sfreq
-        self.timepoints = np.arange(self.n_samples) / sfreq
+        self.duration = self.n_samples / self.sfreq
+        self.timepoints = np.arange(self.n_samples) / self.sfreq
         self.figsize = figsize
         self.debug = debug
 
