@@ -6,18 +6,26 @@ Even the best peak detection algorithms make mistakes: a missed R peak, a T wave
 
 ![Example](.gif/edit.gif)
 
-## Requirements
+## Installation
 
-- Python with `numpy`, `pandas`, `matplotlib` and `neurokit2`
-- An interactive matplotlib backend (Qt: `PyQt5`, `PyQt6` or `PySide6`)
+```
+pip install "peakeditor @ git+https://github.com/paradeisios/PeakEditor"
+```
 
-PeakEditor is a single file: copy `editor.py` next to your script or notebook and import it.
+| Requirement | Minimum version |
+|---|---|
+| Python | 3.9 |
+| numpy | 1.21 |
+| pandas | 1.3 |
+| matplotlib | 3.5 |
+| Qt toolkit: PyQt5, PyQt6 or PySide6 (for the window) | any |
+| neurokit2 (to produce the input; optional) | any |
 
 ## Quick start
 
 ```python
 import neurokit2 as nk
-from editor import PeakEditor
+from peakeditor import PeakEditor
 
 ecg = nk.ecg_simulate(duration=300, sampling_rate=1000)
 signals, info = nk.ecg_process(ecg, sampling_rate=1000)
@@ -33,8 +41,6 @@ new_signals = editor.get_new_signals()   # signals with corrected ECG_R_Peaks (+
 r_peaks = editor.get_peak_indices()      # corrected sample indices
 editor.save_signals("sub-01_ecg_edited.tsv.gz")   # all signals, original and corrected peaks
 ```
-
-In Jupyter or the VS Code interactive window, run `%matplotlib qt` first. The window does not block there, so read the results in a later cell, after editing. In a plain `python` script, `editor.show()` blocks until the window is closed.
 
 See [`examples.py`](examples.py) for ECG and respiration examples.
 
@@ -52,18 +58,6 @@ Click on the figure once so that it receives key presses. All keys work while th
 | Jump to a time | click in the rate heatmap |
 
 The figure title shows the active type and the controls. To move a peak, remove it with `d` and add it again with `a`. The other matplotlib shortcuts (`o` zoom, `p` pan, `h` home, `s` save, ...) still work.
-
-
-
-## Rate heatmap
-
-Below the signal, a heatmap covers the whole recording. It shows the instantaneous rate of the active marker type (60 / time between consecutive markers, in bpm or breaths per minute) minus its mean rate:
-
-- **red**: faster than average. An extra (false) peak shows as a red patch.
-- **blue**: slower than average. A missed peak shows as a blue patch.
-
-Look for strong colours, click on them to jump there, and correct the peaks. The heatmap updates after every edit. Its colour scale stays fixed while you edit, so colours stay comparable, and is reset when you switch the active type. The black box shows the visible window.
-
 
 ## License
 

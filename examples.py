@@ -9,7 +9,7 @@ except NameError:
 
 import neurokit2 as nk
 
-from editor import PeakEditor
+from peakeditor import PeakEditor
 
 # %%
 sampling_rate = 1000

@@ -6,3 +6,6 @@ __pycache__/
 .tests
 CLAUDE.md
 TODO.txt
+build/
+dist/
+*.egg-info/
