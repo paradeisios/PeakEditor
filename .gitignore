@@ -3,6 +3,6 @@ __pycache__/
 .ipynb_checkpoints/
 *_edited.tsv.gz
 *_edited.csv*
-
+.tests
 CLAUDE.md
 TODO.txt
