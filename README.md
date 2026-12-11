@@ -137,7 +137,7 @@ The input DataFrame is never modified.
 ## Tests
 
 ```
-python test_editor.py
+python .tests/test_editor.py
 ```
 
 The tests run without a window. They simulate key presses on synthetic ECG and respiration, run hundreds of random edits, and check after each one that every output matches the markers placed.

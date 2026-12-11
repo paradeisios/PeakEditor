@@ -7,10 +7,12 @@ After every edit of a random session, every output must match the markers
 actually placed, in NeuroKit2 format. Run in an environment with numpy,
 pandas, matplotlib and neurokit2:
 
-    python test_editor.py
+    python .tests/test_editor.py
 """
 import contextlib
 import io
+import sys
+from pathlib import Path
 
 import matplotlib
 
@@ -22,6 +24,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.backend_bases import KeyEvent, MouseEvent
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from editor import PeakEditor
 
 
